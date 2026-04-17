@@ -1,0 +1,4 @@
+cd .\Documents\samopoisk
+venv\Scripts\activate
+
+python app.py
