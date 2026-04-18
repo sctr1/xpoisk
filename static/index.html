@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Samopoisk</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  
+  <style>
+    html,body,#app {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      background: radial-gradient(ellipse at top left, #1e1e28, #0c0c0f);
+      color: #fff;
+      overflow: hidden;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    /* Поле поиска */
+    .search {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      position: relative;
+    }
+    .search input {
+      width: 100%;
+      max-width: 500px;
+      padding: 14px 18px 14px 48px;
+      border-radius: 30px;
+      border: none;
+      outline: none;
+      font-size: 16px;
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      margin-bottom: 20px;
+      backdrop-filter: blur(20px);
+      transition: all 0.5s ease;
+    }
+    .search input:focus {
+      background: rgba(255,255,255,0.25);
+    }
+    @media (max-width: 600px) {
+      .search input {
+        width: 100%;
+        border-radius: 18px;
+      }
+    }
+
+    /* Иконка лупы */
+    .search-icon {
+      position: absolute;
+      left: 48%;
+      top: 35%;
+      margin-left: -232px;
+      transform: translateY(-50%);
+      width: 25px;
+      height: 25px;
+      opacity: 0.8;
+      transition: all 0.6s ease;
+      pointer-events: none;
+      z-index: 2;
+      color: #fff;
+    }
+    /* Лупа скрывается при фокусе */
+    .search input:focus + .search-icon {
+      opacity: 0;
+      transform: translateY(-50%) scale(0.1);
+      margin-left: -240px;
+    }
+    /* Лупа скрывается когда есть текст */
+    .search-icon-hidden {
+      opacity: 0 !important;
+      transform: translateY(-50%) scale(0.1) !important;
+      margin-left: -240px !important;
+    }
+
+    /* Кнопка истории */
+    .history-btn {
+      position: absolute;
+      right: 48%;
+      top: 35%;
+      margin-right: -232px;
+      transform: translateY(-50%);
+      width: 35px;
+      height: 35px;
+      opacity: 0.8;
+      transition: all 0.6s ease;
+      z-index: 2;
+      color: #fff;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+    .history-btn:hover {
+      opacity: 1;
+      transform: translateY(-50%) scale(1.1);
+    }
+
+    @media (max-width: 600px) {
+      .search-icon {
+        left: 16px;
+        margin-left: 0;
+      }
+      .search input:focus + .search-icon {
+        left: 8px;
+        margin-left: 0;
+      }
+      .search-icon-hidden {
+        left: 8px !important;
+        margin-left: 0 !important;
+      }
+      .history-btn {
+        right: 16px;
+        margin-right: 0;
+      }
+    }
+
+    .list {
+      width: 100%;
+      max-width: 800px;
+      height: 100%;
+      overflow-y: auto;
+      padding-bottom: 100px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .list::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Анимация появления карточек - только для десктопа */
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.07);
+      border-radius: 24px;
+      margin-bottom: 12px;
+      padding: 12px 12px;
+      backdrop-filter: blur(25px);
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.6s ease forwards;
+    }
+    
+    /* Задержка для каждой карточки - только для десктопа */
+    @media (min-width: 601px) {
+      .item:nth-child(1) { animation-delay: 0.05s; }
+      .item:nth-child(2) { animation-delay: 0.1s; }
+      .item:nth-child(3) { animation-delay: 0.15s; }
+      .item:nth-child(4) { animation-delay: 0.2s; }
+      .item:nth-child(5) { animation-delay: 0.25s; }
+      .item:nth-child(6) { animation-delay: 0.3s; }
+      .item:nth-child(7) { animation-delay: 0.35s; }
+      .item:nth-child(8) { animation-delay: 0.4s; }
+      .item:nth-child(9) { animation-delay: 0.45s; }
+      .item:nth-child(10) { animation-delay: 0.5s; }
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Плавные hover-эффекты только для десктопа */
+    @media (min-width: 601px) {
+      .item {
+        transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .item:hover {
+        background: rgba(255,255,255,0.12);
+        transform: translateY(-2px) scale(1.01);
+      }
+
+      .photo {
+        transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .item:hover .photo {
+        transform: scale(1.08);
+        box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      }
+
+      .photo img {
+        transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .info {
+        transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .name {
+        transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+
+      .item:hover .name {
+        font-size: 16px;
+        transform: translateX(1px);
+      }
+
+      .btn {
+        transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        transform: scale(1);
+      }
+
+      .item:hover .btn {
+        transform: scale(1.05);
+        background: rgba(255,255,255,0.25);
+      }
+    }
+
+    /* На мобильных - убираем сложные анимации */
+    @media (max-width: 600px) {
+      .item {
+        animation: fadeInUp 0.4s ease forwards;
+        transition: background 0.3s ease;
+      }
+      
+      .item:active {
+        background: rgba(255,255,255,0.12);
+      }
+    }
+
+    .photo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .info {
+      flex: 1;
+      margin-left: 14px;
+      margin-right: 10px;
+      overflow: hidden;
+    }
+
+    .name {
+      font-weight: 600;
+      font-size: 15px;
+      color: #fff;
+      white-space: normal;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      line-height: 1.3;
+    }
+
+    /* На десктопе увеличиваем количество строк при наведении */
+    @media (min-width: 601px) {
+      .item:hover .name {
+        -webkit-line-clamp: 3;
+      }
+    }
+
+    /* Кнопка с SVG иконкой штрихкода */
+    .btn {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      padding: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      transition: all 0.3s ease;
+    }
+
+    .btn svg {
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+      transition: all 0.3s ease;
+    }
+
+    /* На мобильных - простой active эффект для кнопки */
+    @media (max-width: 600px) {
+      .btn:active {
+        background: rgba(255,255,255,0.35);
+        transform: scale(0.95);
+      }
+    }
+
+    /* Модалка */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(15px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    /* Анимация закрытия модалки */
+    .modal.closing {
+      animation: fadeOut 0.3s ease forwards;
+    }
+    
+    .modal.closing .modal-content {
+      animation: scaleOut 0.3s ease forwards;
+    }
+    
+    /* Модалка штрихкода поверх истории */
+    .modal-barcode {
+      z-index: 102;
+    }
+    
+    /* Модалка истории */
+    .modal-history {
+      z-index: 101;
+    }
+
+    /* Модалка подтверждения */
+    .modal-confirm {
+      z-index: 103;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    @keyframes fadeOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    
+    .modal-content {
+      background: rgba(30,30,40,0.8);
+      border-radius: 24px;
+      padding: 24px 32px;
+      text-align: center;
+      max-width: 420px;
+      width: 90%;
+      box-shadow: 0 0 40px rgba(0,0,0,0.4);
+      animation: scaleIn 0.3s ease;
+    }
+    
+    @keyframes scaleIn {
+      from {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    
+    @keyframes scaleOut {
+      from {
+        opacity: 1;
+        transform: scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+    }
+    
+    .modal-content h3 {
+      margin-top: 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .modal-content img {
+      width: 100%;
+      max-width: 320px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 8px;
+      animation: fadeIn 0.5s ease 0.2s both;
+    }
+    .modal-content .digits {
+      font-family: monospace;
+      color: #aaa;
+      margin-bottom: 14px;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+      gap: 12px;
+    }
+
+    .close-btn {
+      background: #007aff;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 10px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+      transition: all 0.3s ease;
+    }
+
+    .close-btn:hover {
+      background: #0056cc;
+      transform: scale(1.05);
+    }
+
+    /* Кнопки подтверждения */
+    .confirm-btn {
+      background: rgba(255,59,48,0.3);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 10px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+      transition: all 0.3s ease;
+      min-width: 100px;
+    }
+
+    .confirm-btn:hover {
+      background: rgba(255,59,48,0.5);
+      transform: scale(1.05);
+    }
+
+    .cancel-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 10px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+      transition: all 0.3s ease;
+      min-width: 100px;
+    }
+
+    .cancel-btn:hover {
+      background: rgba(255,255,255,0.3);
+      transform: scale(1.05);
+    }
+
+    /* Стили для модалки истории */
+    .history-modal .modal-content {
+      max-width: 500px;
+    }
+
+    .history-list {
+      max-height: 400px;
+      overflow-y: auto;
+      margin-bottom: 20px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.07);
+      border-radius: 16px;
+      margin-bottom: 8px;
+      padding: 12px;
+      backdrop-filter: blur(25px);
+    }
+
+    .history-item .photo {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .history-item .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 12px;
+    }
+
+    .history-item .info {
+      margin-left: 12px;
+      margin-right: 12px;
+      flex: 1;
+    }
+
+    .history-item .name {
+      font-size: 14px;
+      -webkit-line-clamp: 1;
+      margin: 0;
+    }
+
+    .history-item .btn {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+    }
+
+    .history-item .btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Кнопка сброса истории */
+    .clear-history-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      padding: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      transition: all 0.3s ease;
+      margin-left: 8px;
+    }
+
+    .clear-history-btn:hover {
+      background: rgba(255,59,48,0.5);
+      transform: scale(1.05);
+    }
+
+    .clear-history-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+    }
+
+    /* Заголовок истории с кнопкой */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .history-title {
+      margin: 0;
+    }
+
+    /* SVG тележка */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 1s ease;
+    }
+    .empty-state svg {
+      width: 120px;
+      height: 120px;
+      fill: rgba(255, 255, 255, 0.3);
+      animation: slideInFromLeft 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+      transform: translateX(-200px);
+      opacity: 0;
+    }
+
+    @keyframes slideInFromLeft {
+      0% {
+        transform: translateX(-400px);
+        opacity: 0;
+      }
+      50% {
+        transform: translateX(0px);
+        opacity: 0.8;
+      }
+      100% {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    /* Сообщение "Нет совпадений" */
+    .no-results {
+      text-align: center;
+      opacity: 0.5;
+      margin-top: 40px;
+      animation: fadeIn 0.5s ease;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="search">
+    <input v-model="query" @input="searchLive" maxlength="100"/>
+    <svg class="search-icon" :class="{ 'search-icon-hidden': query }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"/>
+      <path d="m21 21-4.35-4.35"/>
+    </svg>
+    <button class="history-btn" @click="openHistoryModal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="8.5"/>
+        <path d="M12 7V12L14.8 14.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <div v-if="!query" class="empty-state">
+    <svg viewBox="0 0 200 200" fill="currentColor">
+      <path d="M183.25,52.75a18.22,18.22,0,0,0-7-1h-91c-3.5,0-8-.5-11.5.5a9.64,9.64,0,0,0-7.5,9.5,10,10,0,0,0,10,10h90.5l-8,42a10.22,10.22,0,0,1-10,8h-75a10.66,10.66,0,0,1-10-8l-16-74a20.3,20.3,0,0,0-19.5-16h-7a10,10,0,0,0,0,20h7l16,74c3,14,15,23.5,29.5,23.5h75c12,0,24.5-8,28-19.5,2.5-8,4-17,5.5-25,1.5-8.5,3.5-17,5-25a17.76,17.76,0,0,0,1-5,17,17,0,0,0,.5-5c0-4-2-8-5.5-9Zm-132,108.5a15,15,0,0,0,30,0h0a15,15,0,0,0-30,0Zm90,0a15,15,0,1,0,15-15,15,15,0,0,0-15,15v0Z"/>
+    </svg>
+  </div>
+
+  <div class="list" v-else>
+    <div v-for="(p, index) in results" :key="p.id" class="item" @click="openModal(p)">
+      <div class="photo">
+        <img :src="getImage(p.image)" :alt="p.name" @error="handleImageError" />
+      </div>
+      <div class="info">
+        <div class="name">{{ p.name }}</div>
+      </div>
+      <button class="btn" @click.stop="openModal(p)">
+        <svg viewBox="0 0 32 32" fill="currentColor">
+          <path d="M29 6.031h-26c-1.104 0-2 0.896-2 2v16.938c0 1.104 0.896 2 2 2h26c1.104 0 2-0.896 2-2v-16.938c0-1.104-0.896-2-2-2zM6 23.969h-2v-14.938h2v14.938zM8 22.031h-1v-13h1v13zM11 22.031h-1v-13h1v13zM14 22.031h-2v-13h2v13zM16 22.031h-1v-13h1v13zM20 22.031h-2v-13h2v13zM22 22.031h-1v-13h1v13zM25 22.031h-1v-13h1v13zM28 23.969h-2v-14.938h2v14.938z"></path>
+        </svg>
+      </button>
+    </div>
+    <div v-if="results.length===0" class="no-results">Нет совпадений...</div>
+  </div>
+
+  <!-- Модалка штрихкода -->
+  <div v-if="modalBarcodeOpen" :class="['modal', 'modal-barcode', { 'closing': modalBarcodeClosing }]" @click.self="closeBarcodeModal">
+    <div class="modal-content">
+      <h3>{{ selectedProduct.name }}</h3>
+      <img v-if="barcodeOk" :src="barcodeUrl" alt="Штрихкод" />
+      <svg v-else viewBox="0 0 24 24" width="100" height="100" stroke="#fff" fill="none" stroke-width="2">
+        <path d="M4 4h16v16H4z" opacity="0.3"/>
+        <path d="M7 8v8M10 6v12M13 8v8M16 6v12"/>
+      </svg>
+      <div class="modal-buttons">
+        <button class="close-btn" @click="closeBarcodeModal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка истории поисков -->
+  <div v-if="modalHistoryOpen" :class="['modal', 'modal-history', { 'closing': modalHistoryClosing }]" @click.self="closeHistoryModal">
+    <div class="modal-content">
+      <div class="history-header">
+        <h3 class="history-title">История поисков</h3>
+        <button class="clear-history-btn" @click.stop="showClearHistoryConfirm" title="Очистить историю">
+          <svg width="24" height="24" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
+            <g fill="none" fill-rule="evenodd" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0 1 1 0 2.5 2.5)">
+              <path d="m3.98652376 1.07807068c-2.38377179 1.38514556-3.98652376 3.96636605-3.98652376 6.92192932 0 4.418278 3.581722 8 8 8s8-3.581722 8-8-3.581722-8-8-8"/>
+              <path d="m4 1v4h-4" transform="matrix(1 0 0 -1 0 6)"/>
+            </g>
+          </svg>
+        </button>
+      </div>
+      <div class="history-list" v-if="searchHistory.length > 0">
+        <div v-for="(p, index) in searchHistory" :key="p.id" class="history-item">
+          <div class="photo">
+            <img :src="getImage(p.image)" :alt="p.name" @error="handleImageError" />
+          </div>
+          <div class="info">
+            <div class="name">{{ p.name }}</div>
+          </div>
+          <button class="btn" @click.stop="openBarcodeFromHistory(p)">
+            <svg viewBox="0 0 32 32" fill="currentColor">
+              <path d="M29 6.031h-26c-1.104 0-2 0.896-2 2v16.938c0 1.104 0.896 2 2 2h26c1.104 0 2-0.896 2-2v-16.938c0-1.104-0.896-2-2-2zM6 23.969h-2v-14.938h2v14.938zM8 22.031h-1v-13h1v13zM11 22.031h-1v-13h1v13zM14 22.031h-2v-13h2v13zM16 22.031h-1v-13h1v13zM20 22.031h-2v-13h2v13zM22 22.031h-1v-13h1v13zM25 22.031h-1v-13h1v13zM28 23.969h-2v-14.938h2v14.938z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div v-else style="text-align: center; opacity: 0.5; padding: 40px 0;">
+        История поисков пуста
+      </div>
+      <div class="modal-buttons">
+        <button class="close-btn" @click="closeHistoryModal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка подтверждения очистки истории -->
+  <div v-if="modalClearHistoryConfirmOpen" :class="['modal', 'modal-confirm', { 'closing': modalClearHistoryConfirmClosing }]" @click.self="closeClearHistoryConfirmModal">
+    <div class="modal-content">
+      <h3>Очистить историю?</h3>
+      <p style="margin: 20px 0; opacity: 0.8;">Вы действительно хотите очистить всю историю поисков?</p>
+      <div class="modal-buttons">
+        <button class="confirm-btn" @click="confirmClearHistory">Очистить</button>
+        <button class="cancel-btn" @click="closeClearHistoryConfirmModal">Отмена</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp } = Vue;
+
+createApp({
+  data() {
+    return {
+      query: "",
+      results: [],
+      modalBarcodeOpen: false,
+      modalBarcodeClosing: false,
+      modalHistoryOpen: false,
+      modalHistoryClosing: false,
+      modalClearHistoryConfirmOpen: false,
+      modalClearHistoryConfirmClosing: false,
+      selectedProduct: {},
+      barcodeUrl: "",
+      barcodeOk: true,
+      searchHistory: []
+    };
+  },
+  mounted() {
+    this.loadSearchHistory();
+  },
+  methods: {
+    async searchLive() {
+      const q = this.query.trim();
+      if (!q) { 
+        this.results = []; 
+        return; 
+      }
+      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      const data = await r.json();
+      this.results = data;
+    },
+    getImage(filename) {
+      if (!filename) {
+        return "https://via.placeholder.com/80x80/2f2f3f/cccccc?text=Фото";
+      }
+      
+      if (filename.includes('.jpg') || filename.includes('.jpeg')) {
+        return `/images/${filename}`;
+      }
+      
+      return `/images/${filename}.jpg`;
+    },
+    handleImageError(event) {
+      const img = event.target;
+      const src = img.src;
+      
+      if (src.endsWith('.jpg')) {
+        img.src = src.replace('.jpg', '.jpeg');
+      } else {
+        img.src = "https://via.placeholder.com/80x80/2f2f3f/cccccc?text=Фото";
+      }
+    },
+    async openModal(p) {
+      this.selectedProduct = p;
+      this.barcodeUrl = `/api/barcode_image/${p.barcode}`;
+      this.barcodeOk = true;
+      this.modalBarcodeOpen = true;
+      this.modalBarcodeClosing = false;
+      this.saveToSearchHistory(p);
+      try {
+        const resp = await fetch(this.barcodeUrl);
+        if (!resp.ok) throw new Error();
+      } catch {
+        this.barcodeOk = false;
+      }
+    },
+    async openBarcodeFromHistory(p) {
+      this.selectedProduct = p;
+      this.barcodeUrl = `/api/barcode_image/${p.barcode}`;
+      this.barcodeOk = true;
+      this.modalBarcodeOpen = true;
+      this.modalBarcodeClosing = false;
+      this.saveToSearchHistory(p);
+      try {
+        const resp = await fetch(this.barcodeUrl);
+        if (!resp.ok) throw new Error();
+      } catch {
+        this.barcodeOk = false;
+      }
+    },
+    closeBarcodeModal() {
+      this.modalBarcodeClosing = true;
+      setTimeout(() => {
+        this.modalBarcodeOpen = false;
+        this.modalBarcodeClosing = false;
+      }, 300);
+    },
+    openHistoryModal() {
+      this.modalHistoryOpen = true;
+      this.modalHistoryClosing = false;
+    },
+    closeHistoryModal() {
+      this.modalHistoryClosing = true;
+      setTimeout(() => {
+        this.modalHistoryOpen = false;
+        this.modalHistoryClosing = false;
+      }, 300);
+    },
+    closeClearHistoryConfirmModal() {
+      this.modalClearHistoryConfirmClosing = true;
+      setTimeout(() => {
+        this.modalClearHistoryConfirmOpen = false;
+        this.modalClearHistoryConfirmClosing = false;
+      }, 300);
+    },
+    loadSearchHistory() {
+      const history = localStorage.getItem('searchHistory');
+      this.searchHistory = history ? JSON.parse(history) : [];
+    },
+    saveToSearchHistory(product) {
+      // Удаляем дубликаты
+      this.searchHistory = this.searchHistory.filter(p => p.id !== product.id);
+      
+      // Добавляем в начало
+      this.searchHistory.unshift(product);
+      
+      // Ограничиваем до 10 элементов
+      this.searchHistory = this.searchHistory.slice(0, 10);
+      
+      // Сохраняем в localStorage
+      localStorage.setItem('searchHistory', JSON.stringify(this.searchHistory));
+    },
+    showClearHistoryConfirm() {
+      this.modalClearHistoryConfirmOpen = true;
+      this.modalClearHistoryConfirmClosing = false;
+    },
+    confirmClearHistory() {
+      this.searchHistory = [];
+      localStorage.removeItem('searchHistory');
+      this.modalClearHistoryConfirmClosing = true;
+      setTimeout(() => {
+        this.modalClearHistoryConfirmOpen = false;
+        this.modalClearHistoryConfirmClosing = false;
+      }, 300);
+    }
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
